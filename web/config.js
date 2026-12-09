@@ -1,4 +1,4 @@
 window.JAJANPINTAR_CONFIG = Object.freeze({
-  supabaseUrl: "https://rvrjkdlvnbioauqnuldu.supabase.co",
-  supabaseKey: "sb_publishable_4saZXOGUwHxGvpNiPLC1SQ_gxvHyakk",
+  supabaseUrl: "https://PROJECT_REF.supabase.co",
+  supabaseKey: "sb_publishable_GANTI_DENGAN_KEY_ANDA",
 });

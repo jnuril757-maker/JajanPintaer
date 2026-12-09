@@ -4,7 +4,7 @@ import {
   app, esc, brand, toast, heading, dataOf, friendlyError, field, button, input, submitForm,
   bindButtons, productName, money, empty, whatsappUrl, dialog,
 } from "./ui.js";
-import { renderOwner } from "./owner.js";
+import { renderOwner, showOwnerNavigation } from "./owner.js";
 import { loadPhotos, paymentCard, showProof } from "./media.js";
 
 let installPrompt;
@@ -79,7 +79,14 @@ async function start(client) {
       return path;
     },
   };
-  if (slug !== null) { await catalog(api, slug); return; }
+  if (slug !== null) {
+    app.innerHTML = `<main class="wrap"><p role="status">Memuat katalog…</p></main>`;
+    await catalog(api, slug);
+    return;
+  }
+  if (browse || ["#masuk","#daftar","#pulihkan"].includes(location.hash)) {
+    app.innerHTML = `<main class="wrap"><p role="status">Menyiapkan halaman…</p></main>`;
+  }
 
   let session;
   let recovery = false;
@@ -90,8 +97,29 @@ async function start(client) {
   const baseUrl = siteRoot.href;
   const userFromSession = () => session?.user?.id ?? "";
 
-  async function render() {
+  let accountCache;
+  function refresh() {
+    accountCache = undefined;
+    return render();
+  }
+  function account(uid) {
+    if (accountCache?.uid === uid && Date.now() < accountCache.until) return accountCache.promise;
+    const entry = { uid, until: Date.now() + 30000 };
+    const promise = Promise.all([dataOf(api.table("stores").select("*").maybeSingle()), api.rpc("is_admin")])
+      .then(async ([store, admin]) => {
+        if (admin || !store || browse) return {store, admin};
+        const profile = await dataOf(api.table("shop_profiles").select("*").eq("store_id",store.id).maybeSingle());
+        return {admin, store: {...store, profile, name:profile?.display_name || store.name, slug:profile?.alias || store.slug}};
+      });
+    entry.promise = promise;
+    accountCache = entry;
+    void promise.catch(() => { if (accountCache === entry) accountCache = undefined; });
+    return promise;
+  }
+
+  async function render(navigation = false) {
     const current = ++generation;
+    if (navigation && app.querySelector(".shell .bottom")) showOwnerNavigation(location.hash.slice(1));
     try {
       if (recovery) {
         showAuth("newpass"); return;
@@ -103,36 +131,29 @@ async function start(client) {
         else landing();
         return;
       }
-      const [store, admin] = await Promise.all([
-        dataOf(api.table("stores").select("*").maybeSingle()),
-        api.rpc("is_admin"),
-      ]);
+      const {store, admin} = await account(userFromSession());
       if (current !== generation) return;
       if (admin) {
         if(location.hash === "#pembayaran") await showAdmin(); else await directory(api,true,logout);
       } else if (location.hash === "#pelanggan" && !store && session.user.user_metadata?.jp_role==="customer") {
-        await customerProfile(api,session.user,logout,render);
+        await customerProfile(api,session.user,logout,refresh,() => generation === current);
       } else if ((browse && store) || (!store && session.user.user_metadata?.jp_role==="customer")) {
         await directory(api,false,logout,"",0,!!store);
       } else if (!store) {
         showSetup();
       } else {
-        const profile = await dataOf(api.table("shop_profiles").select("*").eq("store_id",store.id).maybeSingle());
-        store.profile=profile;
-        store.name=profile?.display_name || store.name;
-        store.slug=profile?.alias || store.slug;
         const knownRoutes = ["dashboard", "produk", "stok", "penjualan", "profil", "langganan"];
         const route = location.hash.slice(1);
         await renderOwner({
           api, user: session.user, store, route: knownRoutes.includes(route) ? route : "dashboard",
-          filters: ownerFilters, render, logout, install, installButton, valid: () => generation === current,
+          filters: ownerFilters, render: refresh, navigation, logout, install, installButton, valid: () => generation === current,
         });
       }
     } catch (error) {
       if (generation !== current) return;
       app.innerHTML = `<main class="welcome">${brand()}<section class="panel"><h1>Data belum termuat</h1>
         <p>${esc(friendlyError(error))}</p><div class="actions">${button("Coba lagi", "data-retry")}${button("Keluar", "data-logout", "ghost")}</div></section></main>`;
-      bindButtons(app, "data-retry", render);
+      bindButtons(app, "data-retry", refresh);
       bindButtons(app, "data-logout", logout);
     }
   }
@@ -215,7 +236,7 @@ async function start(client) {
       await api.rpc("save_store", { p_name: form.get("name"), p_whatsapp: form.get("whatsapp") });
       toast("Toko dibuat. Masa uji coba dimulai.");
       if (browse) location.replace(new URL("#dashboard",baseUrl));
-      else await render();
+      else await refresh();
     });
   }
 
@@ -279,11 +300,11 @@ async function start(client) {
     session = value;
     if (event === "PASSWORD_RECOVERY") recovery = true;
     if (event !== "INITIAL_SESSION" && (before !== userFromSession() || event === "PASSWORD_RECOVERY"))
-      setTimeout(() => { void render(); }, 0);
+      setTimeout(() => { void refresh(); }, 0);
   });
   window.addEventListener("pagehide", (event) => { if (!event.persisted) registration.data.subscription.unsubscribe(); });
-  window.addEventListener("hashchange", () => { void render(); });
+  window.addEventListener("hashchange", () => { void render(true); });
   session = (await dataOf(client.auth.getSession())).session;
-  await render();
+  if (session?.user || recovery || !app.querySelector("#auth")) await render();
 }
 

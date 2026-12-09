@@ -4,20 +4,11 @@ export const siteRoot = new URL('../', import.meta.url);
 export const shopUrl = slug => new URL(encodeURIComponent(slug),siteRoot).href;
 const root = siteRoot.href;
 const link = (href,title,kind='') => `<a class="button ${kind}" href="${esc(href)}">${esc(title)}</a>`;
-const team=[
-  ['Azis Kurniawan','Manajemen','Koordinasi tim, hubungan dengan UMKM, dan rencana uji coba.'],
-  ['Reyza Adriano Santoni','Produksi dan IT','Pengembangan, pemeliharaan sistem, dan pencadangan data.'],
-  ['Asyrof Al Daffa Absy','Keuangan dan Akuntansi','Verifikasi pembayaran, aktivasi langganan, dan pencatatan keuangan.'],
-  ['Ghaza Alfaraby','Media Sosial dan Pemasaran','Pengenalan produk, masukan pengguna, dan hubungan dengan Kue Khas Siak.']
-];
+const publicHome = app.innerHTML;
 export function landing(){
-  app.innerHTML=`<header class="public-head"><div>${brand()}<details class="mobile-menu"><summary>Menu</summary><div><a href="#fitur">Fitur</a><a href="#tentang">Tentang</a><a href="#tim">Tim</a></div></details><nav><a href="#fitur">Fitur</a><a href="#tentang">Tentang</a><a href="#tim">Tim</a></nav>${link('#masuk','Masuk','ghost')}</div></header>
-  <main class="landing"><section class="hero"><div><h1>Catat jualan.<br>Pantau stok.</h1><p>Teman jualan untuk pemilik usaha kue basah dan gorengan, dari lapak sampai WhatsApp.</p><div class="actions">${link('#daftar','Daftar gratis')}${link(root+'toko','Jelajahi toko','ghost')}</div><small>Gratis 14 hari sejak toko dibuat.</small></div>
-  <aside class="receipt"><h2>Kelola jualan dalam satu tempat</h2><ul class="list"><li>Penjualan dan omzet</li><li>Persediaan produk</li><li>Katalog dan pesanan WhatsApp</li></ul></aside></section>
-  <section id="fitur"><h2>Dari lapak ke katalog</h2><div class="features"><article><h3>Catat penjualan</h3><p>Masukkan jualan saat melayani pembeli atau rekap setelah lapak lebih sepi.</p></article><article><h3>Cek persediaan</h3><p>Setiap penjualan memperbarui omzet dan sisa stok produk.</p></article><article><h3>Bagikan katalog</h3><p>Pembeli memilih jajanan dan mengirim daftar pesanannya lewat WhatsApp.</p></article></div></section>
-  <section id="tentang" class="story"><div><h2>Tentang JajanPintar</h2><p>Catatan dari lapak dan WhatsApp sering tercecer. JajanPintar menyatukan penjualan dan stok agar pemilik tahu apa yang laku dan apa yang masih tersedia.</p></div><div><h3>Tujuan kami</h3><p>Membantu pemilik usaha mencatat penjualan dan mengetahui sisa stok tanpa harus mencocokkan catatan dari beberapa tempat.</p></div></section>
-  <section id="tim"><h2>Tim dan struktur manajemen</h2><div class="team">${team.map(([n,r,d])=>`<article><small>${r}</small><h3>${n}</h3><p>${d}</p></article>`).join('')}</div></section>
-  <section class="price-strip"><div><h2>Rp25.000 per bulan</h2><p>Mulai dengan uji coba toko selama 14 hari.</p></div>${link('#daftar','Buat akun')}</section></main>`;
+  if (!app.querySelector(".landing")) app.innerHTML = publicHome;
+  const mobileMenu = app.querySelector(".mobile-menu");
+  if (mobileMenu) mobileMenu.open = false;
   const anchor=document.getElementById(location.hash.slice(1));
   if(anchor) requestAnimationFrame(()=>anchor.scrollIntoView()); else window.scrollTo(0,0);
 }
@@ -55,8 +46,9 @@ async function imagePath(api,user,f,old){
   const file=f.get('avatar');
   return file?.size?api.upload('jp-avatars',user.id,file):old||null;
 }
-export async function customerProfile(api,user,logout,render){
+export async function customerProfile(api,user,logout,render,valid){
   const profile=await dataOf(api.table('customer_profiles').select('*').maybeSingle())||{};
+  if (!valid()) return;
   accountShell('Pelanggan',`${heading('Profil saya')}<section class="panel flow">${portrait(profile.avatar,profile.nickname||user.email)}<p>${esc(user.email)}</p><form id="customer" class="form-stack">${textField('Nama panggilan','nickname',profile.nickname,80)}${photoField()}<button class="button">Simpan profil</button></form></section><button class="button ghost" data-pass>Ubah kata sandi</button>`,link(root+'toko','Jelajahi toko','ghost')+button('Keluar','data-logout','ghost'));
   submitForm(app.querySelector('#customer'),async f=>{
     await dataOf(api.table('customer_profiles').upsert({user_id:user.id,nickname:String(f.get('nickname')).trim(),avatar:await imagePath(api,user,f,profile.avatar)}));

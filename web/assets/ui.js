@@ -55,15 +55,26 @@ export function submitForm(form, callback) {
     event.preventDefault();
     if (form.dataset.saving === "1") return;
     form.dataset.saving = "1";
-    const controls = Array.from(form.querySelectorAll('button[type="submit"]'));
-    controls.forEach((control) => { control.disabled = true; });
+    const data = new FormData(form);
+    const controls = [...form.querySelectorAll("button")].filter(control => control.type === "submit" && !control.disabled);
+    const labels = controls.map(control => control.textContent);
+    form.setAttribute("aria-busy", "true");
+    controls.forEach((control, index) => {
+      control.disabled = true;
+      const label = labels[index].trim();
+      control.textContent = label === "Masuk" ? "Masuk…" : label === "Daftar" ? "Mendaftar…" : label === "Cari" ? "Mencari…" : label.startsWith("Kirim") ? "Mengirim…" : label.startsWith("Simpan") ? "Menyimpan…" : "Memproses…";
+    });
     try {
-      await callback(new FormData(form), form);
+      await callback(data, form);
     } catch (error) {
       toast(friendlyError(error), true);
     } finally {
       form.dataset.saving = "0";
-      controls.forEach((control) => { control.disabled = false; });
+      form.removeAttribute("aria-busy");
+      controls.forEach((control, index) => {
+        control.disabled = false;
+        control.textContent = labels[index];
+      });
     }
   });
 }

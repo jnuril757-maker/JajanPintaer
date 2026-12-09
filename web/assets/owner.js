@@ -21,6 +21,17 @@ async function listProducts(api) {
   }
 }
 
+export function showOwnerNavigation(route) {
+  const content = app.querySelector(".shell > main");
+  if (!content) return;
+  const title = tabs.find(([key]) => key === route)?.[2] || (route === "profil" ? "Profil toko" : route === "langganan" ? "Langganan" : "Beranda");
+  for (const link of app.querySelectorAll(".bottom a")) {
+    if (link.hash === "#" + route) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  content.innerHTML = `${heading(title)}<p class="route-loading" role="status">Memuat data…</p>`;
+}
+
 export async function renderOwner(context) {
   const { api, store, route, filters, valid } = context;
   const state = access(store.active_until);
@@ -48,22 +59,28 @@ export async function renderOwner(context) {
       dataOf(api.table("payments").select("id").eq("status","pending").maybeSingle()),
       dataOf(api.table("payments").select("id").eq("status","approved").limit(1))]),
   };
-  const [products, details] = await Promise.all([needsProducts ? listProducts(api) : [],view[route]()]);
-  if (!valid()) return;
-  const values = { ...context, products, details, canWrite, state };
-  const renderer = { dashboard, produk: productsScreen, stok: stock, penjualan: sales, profil: shopProfile, langganan: subscription };
-  const content = renderer[route](values);
   const nav = tabs.map(([key,icon,caption]) => `<a href="#${key}"
     ${route === key ? 'aria-current="page"' : ""}><span class="nav-mark" aria-hidden="true">${icon}</span><span>${caption}</span></a>`).join("");
   const banner = state.kind === "active" ? "" : state.kind === "grace" ?
     `<aside class="banner">Tambah masa langganan sebelum ${timestamp(state.grace)} agar pencatatan dan katalog tetap aktif. <a href="#langganan">Langganan</a></aside>`
     : '<aside class="banner">Pencatatan dan katalog dijeda. Riwayat masih bisa dibuka. <a href="#langganan">Perpanjang langganan</a></aside>';
-  app.innerHTML = `<div class="shell">
+  const shell = html => `<div class="shell">
     <header class="top"><div class="top-inner">${brand(store.name)}
       <div class="header-actions">${context.installButton()}<a class="button" href="#profil">Toko</a></div>
     </div></header>
-    <main class="wrap flow">${banner}${content.html}</main>
+    <main class="wrap flow">${banner}${html}</main>
     <nav class="bottom" aria-label="Menu JajanPintar"><div class="bottom-inner">${nav}</div></nav></div>`;
+  if (context.navigation) {
+    const title = tabs.find(([key]) => key === route)?.[2] || (route === "profil" ? "Profil toko" : "Langganan");
+    app.innerHTML = shell(`${heading(title)}<p class="route-loading" role="status">Memuat data…</p>`);
+    bindButtons(app,"data-install",context.install);
+  }
+  const [products, details] = await Promise.all([needsProducts ? listProducts(api) : [],view[route]()]);
+  if (!valid()) return;
+  const values = { ...context, products, details, canWrite, state };
+  const renderer = { dashboard, produk: productsScreen, stok: stock, penjualan: sales, profil: shopProfile, langganan: subscription };
+  const content = renderer[route](values);
+  app.innerHTML = shell(content.html);
   bindButtons(app,"data-install",context.install);
   bindButtons(app,"data-logout",context.logout);
   bindButtons(app,"data-catalog",() => showCatalogLink(store,canWrite));

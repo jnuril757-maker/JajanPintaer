@@ -156,3 +156,54 @@ a{color:var(--violet)}button,input,select,textarea{font-family:inherit}
 .mode-choice{display:flex;gap:.5rem;align-items:center;border:0;padding:0;margin:0}.mode-choice legend{float:none;width:auto;font:650 .9rem system-ui;margin:0 0 .3rem}.mode-choice label{display:inline-flex;align-items:center;gap:.35rem;min-height:44px;border:1px solid var(--line);border-radius:.6rem;padding:.45rem .7rem;cursor:pointer}.mode-choice label:has(:checked){background:var(--soft);border-color:var(--violet)}.mode-choice input[type=radio]{width:1rem;min-height:1rem;accent-color:var(--violet)}
 .mobile-menu{display:none}
 @media(max-width:660px){.mobile-menu{display:block;position:relative;margin-left:auto}.mobile-menu summary{padding:.65rem .3rem;min-height:44px}.mobile-menu div{position:absolute;background:white;border:1px solid var(--line);border-radius:.6rem;padding:.35rem;min-width:8rem;z-index:4}.mobile-menu a{display:block;padding:.65rem}.shell .product-card .tile-image{float:right;width:4rem;height:4rem;margin:0 0 .5rem .5rem}.shell .product-card .product-stats{clear:both}}
+
+/* Identitas JajanPintar, dari halaman publik sampai ruang kerja toko. */
+:root {
+  --surface:#fffdf8;
+  --shell-bg:#f7f6ef;
+  --line:#d8e0d4;
+  --soft:#e8efdf;
+}
+body { background:var(--shell-bg); }
+.public-head { background:var(--surface); }
+.public-head nav a { padding-block:.65rem; text-underline-offset:.35em; }
+.hero { min-height: min(37rem, 76vh); }
+.hero h1 { font-size:clamp(2.65rem,7.5vw,6rem); }
+.receipt { background:var(--deep); color:#fffdf8; border:0; padding:clamp(1.35rem,4vw,2.75rem); box-shadow:9px 9px 0 #ccd9c7; }
+.receipt .list li { border-color:#5c7a66; }
+.receipt .list li:not(:first-child) { border-top:1px solid #5c7a66; }
+.hero-icon { margin-bottom:1.25rem; border-radius:1rem; }
+.features article,.team article { background:transparent; padding:1rem 0; border-top:1px solid #8fa58f; }
+.team article small { font-size:.8rem; font-weight:650; }
+.landing .price-strip { border:0; padding:clamp(1.35rem,4vw,2.75rem); margin-top:1.75rem; border-radius:1rem; background:var(--soft); }
+.heading h1 { letter-spacing:-.035em; }
+.top-inner { min-height:4rem; }
+.panel,.product-card,.sale-card { border-radius:1rem; }
+.shop-hero { background:var(--deep); color:#fffdf8; }
+.shop-hero small { color:#e1ecdf; }
+.catalog-page .product-card { display:flex; flex-direction:column; align-items:flex-start; }
+.catalog-page .product-card [data-add] { margin-top:auto; width:100%; }
+.catalog-page .tile-image { aspect-ratio:4/3; object-fit:cover; width:100%; }
+.cart-bar { box-shadow:0 -5px 20px #153e3512; }
+.field :is(input,select,textarea):focus-visible { outline:2px solid var(--violet); outline-offset:2px; }
+form[aria-busy="true"] button:disabled { cursor:wait; }
+.route-loading { padding:1rem; border-radius:.8rem; background:var(--soft); }
+.bottom { box-shadow:0 -5px 20px #153e3512; }
+.bottom a,.button { transition:background-color .15s ease, color .15s ease, transform .15s ease; }
+.bottom a:active { transform:scale(.96); }
+@media (hover:hover) and (pointer:fine) {
+  .public-head nav a:hover { text-decoration:underline; }
+  .product-card { transition:border-color .15s ease, box-shadow .15s ease; }
+  .product-card:hover { border-color:#92aa94; box-shadow:0 5px 18px #143d2d12; }
+  .bottom a:hover { background:var(--soft); }
+}
+@media(max-width:660px) {
+  .hero { min-height:auto; }
+  .hero .actions>.button { flex:1 1 auto; }
+  .team article { padding:1rem 0; }
+  .catalog-page .shop-hero { align-items:flex-start; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .bottom a,.button,.product-card { transition:none; }
+  .bottom a:active,.button:active { transform:none; }
+}
