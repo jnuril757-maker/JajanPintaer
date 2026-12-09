@@ -49,7 +49,7 @@ export const field = (label, name, input, full = false) =>
   `<div class="field ${full ? "full" : ""}"><label for="${esc(name)}">${esc(label)}</label>${input}</div>`;
 export const input = (name, attrs = "") => `<input id="${esc(name)}" name="${esc(name)}" ${attrs}>`;
 export const button = (label, attrs = "", type = "secondary") =>
-  `<button type="button" class="button ${type}" ${attrs}>${esc(label)}</button>`;
+  `<button type="button" class="btn button ${type}" ${attrs}>${esc(label)}</button>`;
 export function submitForm(form, callback) {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -96,9 +96,7 @@ export function freshRequest() {
   return crypto.randomUUID();
 }
 export function catalogLink(slug) {
-  const url = new URL("./", window.location.href);
-  url.searchParams.set("toko", slug);
-  return url.href;
+  return new URL(encodeURIComponent(slug),new URL("../",import.meta.url)).href;
 }
 export function whatsappUrl(number, product, storeName) {
   const message = "Halo " + storeName + ", saya mau tanya tentang " + product + ".";

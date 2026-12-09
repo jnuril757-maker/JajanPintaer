@@ -1,3 +1,5 @@
+import {landing,directory,customerProfile,siteRoot} from "./portal.js";
+import {catalog} from "./catalog.js";
 import {
   app, esc, brand, toast, heading, dataOf, friendlyError, field, button, input, submitForm,
   bindButtons, productName, money, empty, whatsappUrl, dialog,
@@ -39,8 +41,11 @@ function validConfig(value) {
   } catch { return false; }
 }
 if (!validConfig(config) || !window.supabase) {
-  app.innerHTML = `<main class="welcome">${brand()}<section class="panel"><h1>Hubungkan Supabase</h1>
-    <p>Isi URL proyek dan publishable key di <code>web/config.js</code>, lalu muat ulang halaman.</p></section></main>`;
+  const fallback = () => {
+    if (location.pathname === siteRoot.pathname && !["#masuk","#daftar"].includes(location.hash)) landing();
+    else app.innerHTML = `<main class="welcome">${brand()}<section class="panel"><h1>Hubungkan Supabase</h1><p>Isi konfigurasi proyek di web/config.js untuk memakai akun dan katalog.</p><a href="${siteRoot}">Ke beranda</a></section></main>`;
+  };
+  fallback(); window.addEventListener("hashchange",fallback);
 } else {
   start(window.supabase.createClient(config.supabaseUrl, config.supabaseKey)).catch((error) => {
     app.innerHTML = `<main class="welcome">${brand()}<section class="panel"><h1>JajanPintar belum terbuka</h1>
@@ -50,7 +55,9 @@ if (!validConfig(config) || !window.supabase) {
 
 async function start(client) {
   const query = new URLSearchParams(location.search);
-  const slug = query.get("toko");
+  const path = location.pathname.slice(siteRoot.pathname.length).replace(/^\/+|\/+$/g,"");
+  const browse = path === "toko";
+  const slug = query.get("toko") ?? (path && !browse && path !== "index.html" ? path.toLowerCase() : null);
   const api = {
     client,
     rpc: (name, args) => dataOf(client.rpc("jp_" + name, args)),
@@ -72,16 +79,15 @@ async function start(client) {
       return path;
     },
   };
-  if (slug !== null) { await showCatalog(api, slug); return; }
+  if (slug !== null) { await catalog(api, slug); return; }
 
   let session;
   let recovery = false;
-  let authMode = "login";
   let generation = 0;
   let adminOffset = 0;
   let adminFilter = "pending";
   const ownerFilters = { salesDate: "", salesPage: 0, sale: null, stockProduct: "", archived: false, paymentPage: 0 };
-  const baseUrl = new URL("./", location.href).href;
+  const baseUrl = siteRoot.href;
   const userFromSession = () => session?.user?.id ?? "";
 
   async function render() {
@@ -91,7 +97,11 @@ async function start(client) {
         showAuth("newpass"); return;
       }
       if (!session?.user) {
-        showAuth(authMode); return;
+        if (location.hash === "#daftar") showAuth("signup");
+        else if (location.hash === "#pulihkan") showAuth("reset");
+        else if (location.hash === "#masuk" || browse) showAuth("login");
+        else landing();
+        return;
       }
       const [store, admin] = await Promise.all([
         dataOf(api.table("stores").select("*").maybeSingle()),
@@ -99,10 +109,18 @@ async function start(client) {
       ]);
       if (current !== generation) return;
       if (admin) {
-        await showAdmin();
+        if(location.hash === "#pembayaran") await showAdmin(); else await directory(api,true,logout);
+      } else if (location.hash === "#pelanggan" && !store && session.user.user_metadata?.jp_role==="customer") {
+        await customerProfile(api,session.user,logout,render);
+      } else if ((browse && store) || (!store && session.user.user_metadata?.jp_role==="customer")) {
+        await directory(api,false,logout,"",0,!!store);
       } else if (!store) {
         showSetup();
       } else {
+        const profile = await dataOf(api.table("shop_profiles").select("*").eq("store_id",store.id).maybeSingle());
+        store.profile=profile;
+        store.name=profile?.display_name || store.name;
+        store.slug=profile?.alias || store.slug;
         const knownRoutes = ["dashboard", "produk", "stok", "penjualan", "profil", "langganan"];
         const route = location.hash.slice(1);
         await renderOwner({
@@ -126,8 +144,9 @@ async function start(client) {
     const label = signup ? "Buat akun" : reset ? "Atur ulang kata sandi" : newPass ? "Buat kata sandi baru" : "Masuk ke JajanPintar";
     const primary = signup ? "Daftar" : reset ? "Kirim tautan" : newPass ? "Simpan kata sandi" : "Masuk";
     app.innerHTML = `<main class="welcome">${brand()}<section class="panel flow">${heading(label,
-      signup ? "Satu akun untuk satu toko." : reset ? "Kami akan mengirim tautan pemulihan lewat email." : "")}
+      signup ? "Pilih cara kamu memakai JajanPintar." : reset ? "Kami akan mengirim tautan pemulihan lewat email." : "")}
       <form id="auth" class="form-stack">
+        ${signup ? field("Daftar sebagai","role",`<select id="role" name="role"><option value="customer">Pelanggan · mencari jajanan</option><option value="owner">Pemilik toko · mengelola jualan</option></select>`) : ""}
         ${newPass ? "" : field("Email", "email", input("email", 'type="email" autocomplete="email" maxlength="254" required'))}
         ${reset ? "" : field("Kata sandi", "password", input("password", 'type="password" required minlength="8" autocomplete="' +
           (signup || newPass ? "new-password" : "current-password") + '"'))}
@@ -137,12 +156,12 @@ async function start(client) {
       <div class="actions">
         ${mode === "login" ? button("Buat akun", 'data-auth="signup"') + button("Lupa kata sandi", 'data-auth="reset"', "ghost")
           : button("Kembali ke masuk", 'data-auth="login"', "ghost")}
-        ${installButton()}
+        ${installButton()}<a class="hint" href="${baseUrl}">Beranda</a>
       </div></section></main>`;
     bindButtons(app, "data-install", install);
     bindButtons(app, "data-auth", async (next) => {
       if (recovery) { recovery = false; await logout(); }
-      authMode = next;
+      history.replaceState({}, "", next==="signup"?"#daftar":next==="reset"?"#pulihkan":"#masuk");
       return render();
     });
     submitForm(app.querySelector("#auth"), async (form) => {
@@ -157,7 +176,7 @@ async function start(client) {
         await dataOf(client.auth.resetPasswordForEmail(email, { redirectTo: baseUrl }));
         authMessage("Kalau akun tersedia, tautan pemulihan dikirim ke email.");
       } else if (signup) {
-        const result = await dataOf(client.auth.signUp({ email, password, options: { emailRedirectTo: baseUrl } }));
+        const result = await dataOf(client.auth.signUp({ email, password, options: { emailRedirectTo: baseUrl, data:{jp_role: form.get("role")==="customer"?"customer":"owner"} } }));
         if (result.session) { session = result.session; await render(); }
         else authMessage("Cek email untuk mengonfirmasi akun, lalu masuk.");
       } else {
@@ -175,19 +194,17 @@ async function start(client) {
   async function logout() {
     await dataOf(client.auth.signOut({ scope: "local" }));
     session = null;
-    authMode = "login";
     Object.assign(ownerFilters, { salesDate: "", salesPage: 0, sale: null, stockProduct: "", archived: false, paymentPage: 0 });
     adminOffset = 0;
     adminFilter = "pending";
-    history.replaceState({}, "", baseUrl);
-    await render();
+    location.replace(baseUrl);
   }
 
   function showSetup() {
     app.innerHTML = `<main class="welcome">${brand()}<section class="panel flow">
       ${heading("Buat toko", "Uji coba gratis 14 hari dimulai setelah toko dibuat.")}
       <form id="setup" class="form-stack">
-        ${field("Nama toko", "name", input("name", 'required minlength="2" maxlength="80" autocomplete="organization" placeholder="Contoh: LUMORA"'))}
+        ${field("Nama toko", "name", input("name", 'required minlength="2" maxlength="80" autocomplete="organization" placeholder="Misalnya Kedai Risoles"'))}
         ${field("WhatsApp toko (opsional)", "whatsapp", input("whatsapp", 'type="tel" pattern="[1-9][0-9]{8,14}" placeholder="6281234567890"'))}
         <button type="submit" class="button">Buat toko</button>
       </form>
@@ -197,7 +214,8 @@ async function start(client) {
     submitForm(app.querySelector("#setup"), async (form) => {
       await api.rpc("save_store", { p_name: form.get("name"), p_whatsapp: form.get("whatsapp") });
       toast("Toko dibuat. Masa uji coba dimulai.");
-      await render();
+      if (browse) location.replace(new URL("#dashboard",baseUrl));
+      else await render();
     });
   }
 
@@ -208,7 +226,7 @@ async function start(client) {
       api.rpc("payment_info"),
     ]);
     if (stamp !== generation) return;
-    app.innerHTML = `<div class="shell"><header class="top"><div class="top-inner">${brand("Admin langganan")}
+    app.innerHTML = `<div class="shell"><header class="top"><div class="top-inner">${brand("Admin langganan")}<a class="button" href="#admin">Daftar toko</a>
       ${button("Keluar", "data-logout")}</div></header>
       <main class="wrap flow">${heading("Verifikasi langganan", "Periksa bukti dan keputusan pembayaran.")}
       <details class="panel"><summary>Petunjuk pembayaran untuk pemilik</summary>
@@ -267,23 +285,5 @@ async function start(client) {
   window.addEventListener("hashchange", () => { void render(); });
   session = (await dataOf(client.auth.getSession())).session;
   await render();
-}
-
-async function showCatalog(api, slug) {
-  const store = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(slug) ? await api.rpc("catalog", { p_slug: slug }) : null;
-  if (!store) {
-    app.innerHTML = `<main class="welcome">${brand()}<section class="panel">${heading("Katalog belum tersedia", "Periksa tautan atau hubungi pemilik toko.")}</section></main>`;
-    return;
-  }
-  document.title = store.name + " · Katalog JajanPintar";
-  app.innerHTML = `<header class="top catalog-top"><div class="wrap">${brand()}<h1>${esc(store.name)}</h1><small>Katalog produk</small></div></header>
-    <main class="wrap"><div class="cards">${store.products.map((p,index) => `<article class="product-card catalog-card">
-      ${p.photo_path ? `<img class="tile-image" alt="Foto ${esc(productName(p))}" data-photo-index="${index}" loading="lazy" hidden>` : ""}
-      <span class="pill ${p.available ? "ok" : "warn"}">${p.available ? "Tersedia" : "Habis"}</span>
-      <h2 class="space">${esc(productName(p))}</h2><p class="price">${money(p.price)} <span class="hint">/ ${esc(p.unit)}</span></p>
-      ${p.available ? `<a class="button whatsapp" href="${esc(whatsappUrl(store.whatsapp,productName(p),store.name))}" target="_blank" rel="noopener noreferrer">Tanya via WhatsApp</a>` : ""}
-      </article>`).join("") || empty("Belum ada produk yang ditampilkan.")}</div></main>`;
-  const visiblePhotos = app.querySelectorAll("[data-photo-index]");
-  loadPhotos(api, visiblePhotos, (img) => store.products[Number(img.dataset.photoIndex)].photo_path);
 }
 

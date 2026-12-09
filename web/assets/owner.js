@@ -1,3 +1,4 @@
+import {shopProfile} from "./portal.js";
 import {
   app, access, brand, button, bindButtons, catalogLink, checked, dataOf, dialog, disabled, empty,
   esc, field, freshRequest, heading, input, money, productName, saleDate, selected, submitForm,
@@ -5,16 +6,12 @@ import {
 } from "./ui.js";
 import { loadPhotos, paymentCard, showProof } from "./media.js";
 
-const tabs = [["dashboard","◈","Dashboard"],["produk","▦","Produk"],["stok","▤","Stok"],["penjualan","＋","Penjualan"]];
+const tabs = [["dashboard","⌂","Beranda"],["produk","▦","Produk"],["stok","▤","Stok"],["penjualan","＋","Penjualan"]];
 const pageSize = 20;
 const previousNext = (page, count, name) => `<div class="actions">
   ${page ? button("Sebelumnya", `data-${name}="${page-1}"`, "ghost") : ""}
   ${count === pageSize ? button("Berikutnya", `data-${name}="${page+1}"`, "ghost") : ""}</div>`;
 const link = (href, label, style = "") => `<a class="button ${style}" href="${esc(href)}">${esc(label)}</a>`;
-const activePill = (state) =>
-  state.kind === "active" ? '<span class="pill ok">Aktif</span>' : state.kind === "grace" ?
-    '<span class="pill warn">Tambahan 3 hari</span>' : '<span class="pill bad">Dijeda</span>';
-
 async function listProducts(api) {
   const products = [];
   for (let start = 0; ; start += 300) {
@@ -48,12 +45,13 @@ export async function renderOwner(context) {
     penjualan: records,
     profil: () => null,
     langganan: () => Promise.all([paymentHistory(),api.rpc("payment_info"),
-      dataOf(api.table("payments").select("id").eq("status","pending").maybeSingle())]),
+      dataOf(api.table("payments").select("id").eq("status","pending").maybeSingle()),
+      dataOf(api.table("payments").select("id").eq("status","approved").limit(1))]),
   };
   const [products, details] = await Promise.all([needsProducts ? listProducts(api) : [],view[route]()]);
   if (!valid()) return;
   const values = { ...context, products, details, canWrite, state };
-  const renderer = { dashboard, produk: productsScreen, stok: stock, penjualan: sales, profil: profile, langganan: subscription };
+  const renderer = { dashboard, produk: productsScreen, stok: stock, penjualan: sales, profil: shopProfile, langganan: subscription };
   const content = renderer[route](values);
   const nav = tabs.map(([key,icon,caption]) => `<a href="#${key}"
     ${route === key ? 'aria-current="page"' : ""}><span class="nav-mark" aria-hidden="true">${icon}</span><span>${caption}</span></a>`).join("");
@@ -88,13 +86,14 @@ function showCatalogLink(store, canWrite) {
 function dashboard({details,products,canWrite,state,filters}) {
   const current = products.filter((p) => !p.archived);
   const sold = details.sold;
-  return { html: `${heading("Dashboard",saleDate(details.today) + " · WIB",
-      (canWrite ? button("Catat penjualan","data-new-sale","") : "") + button("Bagikan katalog","data-catalog"))}
+  return { html: `${heading("Jualan hari ini",saleDate(details.today) + " · WIB",
+      (canWrite && current.length ? button("Catat penjualan","data-new-sale","") : "") + button("Bagikan katalog","data-catalog"))}
     <div class="summary">
       <div class="metric"><span class="caption">Omzet hari ini</span><p class="metric-value">${money(details.revenue)}</p></div>
       <div class="metric"><span class="caption">Catatan hari ini</span><p class="metric-value">${esc(details.transactions)}</p></div>
-      <div class="metric"><span class="caption">Status langganan</span><p class="space mb0">${activePill(state)}</p><a class="hint" href="#langganan">Lihat langganan</a></div>
+      <div class="metric"><span class="caption">Produk aktif</span><p class="metric-value">${current.length}</p></div>
     </div>
+    ${canWrite && (!current.length || !current.some(p=>p.balance>0)) ? `<section class="panel"><h2>${current.length?'Isi stok produk':'Siapkan lapakmu'}</h2><p>${current.length?'Masukkan stok awal agar produk siap dijual.':'Tambahkan produk pertama beserta harga dan satuannya.'}</p>${link(current.length?'#stok':'#produk',current.length?'Isi stok':'Tambah produk')}</section>` : ''}
     <div class="columns">
       <section class="panel"><h2>Terjual hari ini</h2>
         ${sold.length ? `<ul class="list">${sold.map((p)=>`<li><span>${esc(p.name)}</span><span><strong>${esc(p.quantity)}</strong> ${esc(p.unit)}</span></li>`).join("")}</ul>` : empty("Belum ada penjualan hari ini.")}</section>
@@ -259,7 +258,10 @@ function saleEditor(draft) {
   return `<section class="panel"><h2>${title}</h2>
     <form id="sale-form" class="form-stack">
       <div class="form-grid">
-        ${field("Cara mencatat","kind",`<select id="kind" name="kind"><option value="direct">Transaksi langsung</option><option value="recap" ${selected(draft.sale?.kind==="recap")}>Rekap</option></select>`)}
+        <fieldset class="mode-choice"><legend>Cara mencatat</legend>
+          <label><input type="radio" name="kind" value="direct" ${checked(draft.sale?.kind!=="recap")}> Transaksi</label>
+          <label><input type="radio" name="kind" value="recap" ${checked(draft.sale?.kind==="recap")}> Rekap</label>
+        </fieldset>
         ${field("Tanggal jual (WIB)","sold-on",input("sold-on",`type="date" min="2000-01-01" max="${today()}" value="${esc(draft.sale?.sold_on||today())}" required`))}
       </div>
       <p class="hint mb0" id="recap-copy" hidden>Masukkan hanya penjualan yang belum dicatat. Jika harga berbeda, buat baris terpisah.</p>
@@ -300,11 +302,11 @@ function bindSaleEditor(node,api,draft,products,filters,render) {
       const p=productMap.get(id);
       if (!p) continue;
       const available=p.balance+(original.get(id)||0);
-      if (units>available || (p.archived && units>(original.get(id)||0))) issues.push(productName(p));
+      if (units>available || (p.archived && units>(original.get(id)||0))) issues.push(productName(p)+" tersisa "+available+" "+p.unit);
     }
     form.querySelector("#sale-total").textContent=money(total);
     form.querySelector("#recap-copy").hidden=form.elements.kind.value!=="recap";
-    form.querySelector("#sale-check").textContent=issues.length?"Periksa stok untuk "+issues.join(", ")+".":"";
+    form.querySelector("#sale-check").textContent=issues.length?issues.join(". ")+".":"";
     current().forEach((r)=>{r.querySelector("[data-remove]").disabled=lines.length===1;});
     form.querySelector("[data-add-line]").disabled=lines.length>=100;
   }
@@ -371,38 +373,13 @@ function showSaleDetails({api,saved,lines,audit,filters,canWrite,render}) {
   });
 }
 
-function profile({api,store,canWrite,state,installButton,render}) {
-  return {html:`${heading("Profil toko",store.name,`${link("#langganan","Langganan","secondary")}${installButton()}`)}
-    <div class="columns">
-      <section class="panel"><h2>Informasi toko</h2>
-        <form id="profile-form" class="form-stack">
-          ${field("Nama toko","store-name",input("store-name",`minlength="2" maxlength="80" required value="${esc(store.name)}" ${disabled(!canWrite)}`))}
-          ${field("WhatsApp toko","store-whatsapp",input("store-whatsapp",`type="tel" pattern="[1-9][0-9]{8,14}" value="${esc(store.whatsapp)}" placeholder="6281234567890" ${disabled(!canWrite)}`))}
-          <small class="hint">Gunakan kode negara, misalnya 62 untuk Indonesia.</small>
-          <div><button type="submit" class="button" ${disabled(!canWrite)}>Simpan profil</button></div>
-        </form>
-      </section>
-      <section class="panel"><h2>Katalog dan langganan</h2>
-        <p>${activePill(state)} · Aktif sampai ${timestamp(store.active_until)}</p>
-        <p class="hint">Produk yang kamu pilih untuk ditayangkan bisa dilihat pembeli lewat link toko.</p>
-        <div class="actions">${button("Bagikan katalog","data-catalog " + disabled(!canWrite))}${button("Keluar","data-logout","ghost")}</div>
-      </section>
-    </div>`,
-  bind(node){
-    if(!canWrite)return;
-    submitForm(node.querySelector("#profile-form"),async(data)=>{
-      await api.rpc("save_store",{p_name:data.get("store-name"),p_whatsapp:data.get("store-whatsapp")});
-      toast("Profil toko disimpan."); await render();
-    });
-  }};
-}
-
 function subscription({api,user,store,state,details,filters,render}) {
-  const [payments,paymentInfo,pending]=details;
+  const [payments,paymentInfo,pending,approved]=details;
+  const accessLabel=state.kind==="active" ? (approved.length?"Langganan aktif":"Uji coba") : state.kind==="grace"?"Masa tambahan":"Dijeda";
   let uploaded;
   return {html:`${heading("Langganan","Satu paket Rp25.000 untuk 30 hari.",link("#profil","Profil toko","ghost"))}
     <div class="columns">
-      <section class="panel"><h2>Masa aktif</h2><p>${activePill(state)}</p><p>Aktif sampai <strong>${timestamp(store.active_until)}</strong></p>
+      <section class="panel"><h2>Masa aktif</h2><p><span class="pill">${accessLabel}</span></p><p>Aktif sampai <strong>${timestamp(store.active_until)}</strong></p>
         <p class="hint">Batas tambahan 3 hari sampai ${timestamp(state.grace)}.</p>
         <h3>Petunjuk pembayaran</h3>
         <p class="payment-note">${esc(paymentInfo?.instructions||"Petunjuk pembayaran belum diisi oleh tim JajanPintar.")}</p>
