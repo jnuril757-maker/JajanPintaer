@@ -1,4 +1,4 @@
-const cacheName = "jajanpintar-offline-v2";
+const cacheName = "jajanpintar-offline-v3";
 const offlinePage = new URL("./offline.html", self.location.href).href;
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(cacheName).then((cache) => cache.add(offlinePage)).then(() => self.skipWaiting()));

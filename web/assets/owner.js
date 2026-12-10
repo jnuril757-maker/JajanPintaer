@@ -191,7 +191,7 @@ function stock({api,products,details,filters,canWrite,render}) {
   const chosen = current.find((p)=>p.id===filters.stockProduct);
   const productMap = new Map(products.map((p)=>[p.id,p]));
   return {html:`${heading("Stok","Kelola persediaan dan lihat 30 perubahan terakhir.")}
-    <div class="columns">
+    <div class="columns stock-cols">
       <section class="panel"><h2>Persediaan</h2>
       ${current.length ? `<ul class="list">${current.map((p)=>`<li><span>${esc(productName(p))}</span><span><strong>${p.balance}</strong> ${esc(p.unit)}</span></li>`).join("")}</ul>` : empty("Tambahkan produk sebelum mengatur stok.")}</section>
       <section class="panel"><h2>Ubah stok</h2>
