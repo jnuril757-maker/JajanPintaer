@@ -1,61 +1,119 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-boot="landing">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#33246b">
+  <meta name="theme-color" content="#2a1c52">
+  <meta name="color-scheme" content="light">
   <meta name="description" content="Catat penjualan, pantau stok, dan bagikan katalog toko dengan JajanPintar.">
   <title>JajanPintar</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./assets/icon-192.png">
   <link rel="apple-touch-icon" href="./assets/icon-192.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Plus+Jakarta+Sans:wght@400..800&display=swap">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <!-- Menentukan apa yang tampil lebih dulu: beranda publik langsung, atau layar tunggu bila perlu cek sesi/masuk/katalog. -->
+  <script>
+    (function () {
+      var mode = "landing";
+      try {
+        var root = new URL("./", document.baseURI).pathname, path = location.pathname;
+        var atRoot = path === root || path === root + "index.html";
+        var anchors = ["", "#fitur", "#tentang", "#tim", "#harga"], remembered = false;
+        for (var i = 0; i < localStorage.length; i++) if (/^sb-.+-auth-token/.test(localStorage.key(i))) { remembered = true; break; }
+        if (!atRoot || location.search || anchors.indexOf(location.hash) < 0 || remembered) mode = "wait";
+      } catch (e) {}
+      document.documentElement.setAttribute("data-boot", mode);
+    })();
+  </script>
+  <noscript><style>[data-landing]{display:block!important}.boot-splash{display:none!important}</style></noscript>
+  <!-- Bootstrap tetap dipakai, tetapi tidak menahan tampilan pertama; gaya lokal sudah mandiri. -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous"></noscript>
   <link rel="stylesheet" href="./assets/styles.css">
+  <link rel="modulepreload" href="./assets/app.js">
+  <link rel="modulepreload" href="./assets/ui.js">
+  <link rel="modulepreload" href="./assets/portal.js">
   <script defer src="./assets/vendor/supabase.js"></script>
   <script defer src="./config.js"></script>
   <script defer src="./assets/boot.js"></script>
 </head>
 <body>
   <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
-  <div id="app" aria-live="polite">
-    <header class="public-head"><div><div class="brand"><img src="./assets/icon-192.png" alt="" width="38" height="38"><strong>JajanPintar</strong></div><details class="mobile-menu"><summary>Menu</summary><div><a href="#fitur">Fitur</a><a href="#tentang">Tentang</a><a href="#tim">Tim</a></div></details><nav><a href="#fitur">Fitur</a><a href="#tentang">Tentang</a><a href="#tim">Tim</a></nav><a class="button ghost" href="#masuk">Masuk</a></div></header>
-  <main class="landing">
-    <section class="hero">
-      <div>
-        <h1>Catat jualan.<br>Pantau stok.</h1>
-        <p>Teman jualan untuk pemilik usaha kue basah dan gorengan, dari lapak sampai WhatsApp.</p>
-        <div class="actions"><a class="button cta" href="#daftar">Daftar gratis</a><a class="button ghost" href="./toko">Jelajahi toko</a></div>
-        <small>Gratis 14 hari sejak toko dibuat.</small>
-      </div>
-      <aside class="receipt"><img class="hero-icon" src="./assets/icon-192.png" alt="" width="60" height="60"><h2>Kelola jualan dalam satu tempat</h2><ul class="list"><li>Penjualan dan omzet</li><li>Persediaan produk</li><li>Katalog dan pesanan WhatsApp</li></ul></aside>
-    </section>
-    <section id="fitur">
-      <h2>Dari lapak ke katalog</h2>
-      <div class="features">
-        <article><h3>Catat penjualan</h3><p>Masukkan jualan saat melayani pembeli atau rekap setelah lapak lebih sepi.</p></article>
-        <article><h3>Cek persediaan</h3><p>Setiap penjualan memperbarui omzet dan sisa stok produk.</p></article>
-        <article><h3>Bagikan katalog</h3><p>Pembeli memilih jajanan dan mengirim daftar pesanannya lewat WhatsApp.</p></article>
-      </div>
-    </section>
-    <section id="tentang" class="story">
-      <div><h2>Tentang JajanPintar</h2><p>Catatan dari lapak dan WhatsApp sering tercecer. JajanPintar menyatukan penjualan dan stok agar pemilik tahu apa yang laku dan apa yang masih tersedia.</p></div>
-      <div><h3>Tujuan kami</h3><p>Membantu pemilik usaha mencatat penjualan dan mengetahui sisa stok tanpa harus mencocokkan catatan dari beberapa tempat.</p></div>
-    </section>
-    <section id="tim">
-      <h2>Tim dan struktur manajemen</h2>
-      <div class="team">
-        <article><small>Manajemen</small><h3>Azis Kurniawan</h3><p>Koordinasi tim, hubungan dengan UMKM, dan rencana uji coba.</p></article>
-        <article><small>Produksi dan IT</small><h3>Reyza Adriano Santoni</h3><p>Pengembangan, pemeliharaan sistem, dan pencadangan data.</p></article>
-        <article><small>Keuangan dan Akuntansi</small><h3>Asyrof Al Daffa Absy</h3><p>Verifikasi pembayaran, aktivasi langganan, dan pencatatan keuangan.</p></article>
-        <article><small>Media Sosial dan Pemasaran</small><h3>Ghaza Alfaraby</h3><p>Pengenalan produk, masukan pengguna, dan hubungan dengan Kue Khas Siak.</p></article>
-      </div>
-    </section>
-    <section class="price-strip"><div><h2>Rp25.000 per bulan</h2><p>Mulai dengan uji coba toko selama 14 hari.</p></div><a class="button" href="#daftar">Buat akun</a></section>
-  </main>
+  <div id="app">
+    <div class="boot-splash" role="status" aria-label="Memuat JajanPintar">
+      <div class="brand"><span class="brand-mark"><img src="./assets/icon-192.png" alt="" width="38" height="38"></span><div><strong>JajanPintar</strong></div></div>
+      <div class="boot-bar" aria-hidden="true"></div>
+    </div>
+
+    <div data-landing>
+      <header class="public-head"><div>
+        <a class="brand-link" href="./" aria-label="JajanPintar, beranda"><div class="brand"><span class="brand-mark"><img src="./assets/icon-192.png" alt="" width="38" height="38"></span><div><strong>JajanPintar</strong></div></div></a>
+        <nav aria-label="Bagian halaman"><a href="#fitur">Fitur</a><a href="#tentang">Tentang</a><a href="#tim">Tim</a><a href="#harga">Harga</a></nav>
+        <details class="mobile-menu"><summary>Menu</summary><div><a href="#fitur">Fitur</a><a href="#tentang">Tentang</a><a href="#tim">Tim</a><a href="#harga">Harga</a></div></details>
+        <a class="button ghost head-login" href="#masuk">Masuk</a>
+      </div></header>
+
+      <main class="landing">
+        <section class="hero">
+          <div class="hero-copy">
+            <p class="eyebrow">Untuk usaha kue basah dan gorengan</p>
+            <h1>Catat jualan.<br>Pantau stok.</h1>
+            <p class="lead">Teman jualan untuk pemilik usaha kue basah dan gorengan, dari lapak sampai WhatsApp.</p>
+            <div class="actions"><a class="button" href="#daftar">Daftar gratis</a><a class="button ghost" href="./toko">Jelajahi toko</a></div>
+            <small>Gratis 14 hari sejak toko dibuat.</small>
+          </div>
+          <aside class="receipt" aria-labelledby="receipt-title">
+            <span class="stamp" aria-hidden="true">Gratis<br>14 hari</span>
+            <h2 id="receipt-title">Kelola jualan dalam satu tempat</h2>
+            <ul class="receipt-lines">
+              <li>Penjualan dan omzet</li>
+              <li>Persediaan produk</li>
+              <li>Katalog dan pesanan WhatsApp</li>
+            </ul>
+          </aside>
+        </section>
+
+        <section id="fitur" class="features-section">
+          <div class="section-head"><p class="eyebrow">Fitur</p><h2>Dari lapak ke katalog</h2></div>
+          <ol class="steps">
+            <li><span class="step-no" aria-hidden="true">1</span><div><h3>Catat penjualan</h3><p>Masukkan jualan saat melayani pembeli atau rekap setelah lapak lebih sepi.</p></div></li>
+            <li><span class="step-no" aria-hidden="true">2</span><div><h3>Cek persediaan</h3><p>Setiap penjualan memperbarui omzet dan sisa stok produk.</p></div></li>
+            <li><span class="step-no" aria-hidden="true">3</span><div><h3>Bagikan katalog</h3><p>Pembeli memilih jajanan dan mengirim daftar pesanannya lewat WhatsApp.</p></div></li>
+          </ol>
+        </section>
+
+        <section id="tentang" class="story">
+          <div class="section-head"><p class="eyebrow">Tentang</p><h2>Tentang JajanPintar</h2></div>
+          <div class="story-body">
+            <p class="statement">Catatan dari lapak dan WhatsApp sering tercecer. JajanPintar menyatukan penjualan dan stok agar pemilik tahu apa yang laku dan apa yang masih tersedia.</p>
+            <div class="aim"><h3>Tujuan kami</h3><p>Membantu pemilik usaha mencatat penjualan dan mengetahui sisa stok tanpa harus mencocokkan catatan dari beberapa tempat.</p></div>
+          </div>
+        </section>
+
+        <section id="tim">
+          <div class="section-head"><p class="eyebrow">Tim</p><h2>Tim dan struktur manajemen</h2></div>
+          <div class="team">
+            <article><small>Manajemen</small><h3>Azis Kurniawan</h3><p>Koordinasi tim, hubungan dengan UMKM, dan rencana uji coba.</p></article>
+            <article><small>Produksi dan IT</small><h3>Reyza Adriano Santoni</h3><p>Pengembangan, pemeliharaan sistem, dan pencadangan data.</p></article>
+            <article><small>Keuangan dan Akuntansi</small><h3>Asyrof Al Daffa Absy</h3><p>Verifikasi pembayaran, aktivasi langganan, dan pencatatan keuangan.</p></article>
+            <article><small>Media Sosial dan Pemasaran</small><h3>Ghaza Alfaraby</h3><p>Pengenalan produk, masukan pengguna, dan hubungan dengan Kue Khas Siak.</p></article>
+          </div>
+        </section>
+
+        <section id="harga" class="price-strip">
+          <div><h2>Rp25.000 per bulan</h2><p>Mulai dengan uji coba toko selama 14 hari.</p></div>
+          <a class="button accent" href="#daftar">Buat akun</a>
+        </section>
+      </main>
+    </div>
   </div>
-  <noscript><p class="welcome">Aktifkan JavaScript untuk memakai JajanPintar.</p></noscript>
+  <noscript><p class="welcome">Aktifkan JavaScript untuk masuk dan memakai JajanPintar.</p></noscript>
+  <script>
+    // Menu seluler menutup sendiri setelah salah satu tautannya ditekan.
+    document.addEventListener("click", function (e) {
+      var a = e.target.closest && e.target.closest(".mobile-menu a"), d = a && a.closest("details");
+      if (d) d.removeAttribute("open");
+    });
+  </script>
 </body>
 </html>
